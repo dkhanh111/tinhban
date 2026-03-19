@@ -3,26 +3,31 @@
 <html lang="vi">
 <head>
 <meta charset="UTF-8">
-<title>Snake VIP</title>
+<title>Snake Final</title>
 
 <style>
 body {
   margin: 0;
-  font-family: 'Segoe UI', sans-serif;
   background: radial-gradient(circle, #1a1a2e, #0f0f1a);
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  height: 100vh;
+  overflow: hidden;
   color: white;
-  text-align: center;
+  font-family: 'Segoe UI';
 }
 
-h1 {
-  text-shadow: 0 0 10px #00ffcc;
+#menu {
+  position: absolute;
+  text-align: center;
 }
 
 canvas {
   background: #0a0a0a;
   border: 2px solid #00ffcc;
   border-radius: 12px;
-  box-shadow: 0 0 25px rgba(0,255,200,0.5);
+  box-shadow: 0 0 40px rgba(0,255,200,0.6);
 }
 
 button, select {
@@ -30,18 +35,12 @@ button, select {
   margin: 5px;
   border-radius: 8px;
   border: none;
-  font-size: 14px;
 }
 
 button {
   background: #00cc99;
   color: white;
   cursor: pointer;
-}
-
-#controls button {
-  font-size: 20px;
-  padding: 10px;
 }
 </style>
 
@@ -50,11 +49,10 @@ button {
 <body>
 
 <div id="menu">
-  <h1>🐍 Snake VIP</h1>
+  <h1>🐍 Snake Final</h1>
 
   <p>High Score: <span id="highScore">0</span></p>
 
-  <p>Skin:</p>
   <select id="skin">
     <option value="neon">Neon</option>
     <option value="rainbow">Rainbow</option>
@@ -65,39 +63,39 @@ button {
 
 <button onclick="toggleAI()">🤖 AI: OFF</button> <br><br>
 
-<button onclick="startGame()">▶ Start Game</button>
+<button onclick="startGame()">▶ Start</button>
 
 </div>
 
-<canvas id="game" width="400" height="400" style="display:none;"></canvas>
-
-<div id="controls" style="display:none;">
-  <button onclick="setDir('UP')">⬆</button><br>
-  <button onclick="setDir('LEFT')">⬅</button>
-  <button onclick="setDir('DOWN')">⬇</button>
-  <button onclick="setDir('RIGHT')">➡</button>
-</div>
+<canvas id="game"></canvas>
 
 <script>
 const canvas = document.getElementById("game");
 const ctx = canvas.getContext("2d");
 
-const box = 20;
+let box = 20;
 let snake, direction, food, score, game, speed;
-let highScore = localStorage.getItem("highScore") || 0;
-
 let useAI = false;
 let skin = "neon";
 
+let highScore = localStorage.getItem("highScore") || 0;
 document.getElementById("highScore").innerText = highScore;
 
-// ===== START GAME =====
+// ===== RESIZE =====
+function resizeGame() {
+  let size = Math.min(window.innerWidth, window.innerHeight) * 0.8;
+  canvas.width = size;
+  canvas.height = size;
+  box = canvas.width / 20;
+}
+window.addEventListener("resize", resizeGame);
+resizeGame();
+
+// ===== START =====
 function startGame() {
   document.getElementById("menu").style.display = "none";
-  canvas.style.display = "block";
-  document.getElementById("controls").style.display = "block";
 
-  snake = [{x: 200, y: 200}];
+  snake = [{x: 10 * box, y: 10 * box}];
   direction = "RIGHT";
   food = randomFood();
   score = 0;
@@ -117,21 +115,14 @@ function randomFood() {
 }
 
 // ===== CONTROL =====
-document.addEventListener("keydown", e => setDirKey(e));
-
-function setDirKey(e) {
-  if (e.key === "ArrowLeft" && direction !== "RIGHT") direction = "LEFT";
-  if (e.key === "ArrowUp" && direction !== "DOWN") direction = "UP";
-  if (e.key === "ArrowRight" && direction !== "LEFT") direction = "RIGHT";
-  if (e.key === "ArrowDown" && direction !== "UP") direction = "DOWN";
-}
-
-function setDir(dir) {
-  if (dir === "LEFT" && direction !== "RIGHT") direction = "LEFT";
-  if (dir === "UP" && direction !== "DOWN") direction = "UP";
-  if (dir === "RIGHT" && direction !== "LEFT") direction = "RIGHT";
-  if (dir === "DOWN" && direction !== "UP") direction = "DOWN";
-}
+document.addEventListener("keydown", e => {
+  if (!useAI) {
+    if (e.key === "ArrowLeft" && direction !== "RIGHT") direction = "LEFT";
+    if (e.key === "ArrowUp" && direction !== "DOWN") direction = "UP";
+    if (e.key === "ArrowRight" && direction !== "LEFT") direction = "RIGHT";
+    if (e.key === "ArrowDown" && direction !== "UP") direction = "DOWN";
+  }
+});
 
 // ===== AI =====
 function toggleAI() {
@@ -143,10 +134,36 @@ function toggleAI() {
 function aiMove() {
   let head = snake[0];
 
-  if (food.x < head.x && direction !== "RIGHT") direction = "LEFT";
-  else if (food.x > head.x && direction !== "LEFT") direction = "RIGHT";
-  else if (food.y < head.y && direction !== "DOWN") direction = "UP";
-  else if (food.y > head.y && direction !== "UP") direction = "DOWN";
+  let moves = [
+    {dir: "LEFT", x: head.x - box, y: head.y},
+    {dir: "RIGHT", x: head.x + box, y: head.y},
+    {dir: "UP", x: head.x, y: head.y - box},
+    {dir: "DOWN", x: head.x, y: head.y + box}
+  ];
+
+  let options = moves.filter(m => {
+    if (
+      (direction === "LEFT" && m.dir === "RIGHT") ||
+      (direction === "RIGHT" && m.dir === "LEFT") ||
+      (direction === "UP" && m.dir === "DOWN") ||
+      (direction === "DOWN" && m.dir === "UP")
+    ) return false;
+
+    let hitWall = m.x < 0 || m.y < 0 || m.x >= canvas.width || m.y >= canvas.height;
+    let hitBody = snake.some(s => s.x === m.x && s.y === m.y);
+
+    return !hitWall && !hitBody;
+  });
+
+  if (options.length > 0) {
+    options.sort((a, b) => {
+      let da = Math.abs(a.x - food.x) + Math.abs(a.y - food.y);
+      let db = Math.abs(b.x - food.x) + Math.abs(b.y - food.y);
+      return da - db;
+    });
+
+    direction = options[0].dir;
+  }
 }
 
 // ===== DRAW =====
@@ -168,7 +185,6 @@ function draw() {
 
   // SNAKE
   snake.forEach((s, i) => {
-
     if (skin === "classic") {
       ctx.fillStyle = i === 0 ? "lime" : "green";
     }
@@ -197,7 +213,6 @@ function draw() {
   if (x === food.x && y === food.y) {
     score++;
 
-    // hiệu ứng
     ctx.fillStyle = "yellow";
     ctx.fillRect(food.x, food.y, box, box);
 
@@ -241,3 +256,4 @@ function draw() {
 
 </body>
 </html>
+
